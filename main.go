@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -8,9 +9,15 @@ import (
 	"time"
 )
 
-func healthHandler(w http.ResponseWriter, r *http.Request) {
+func (p *NodePool) healthHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	fmt.Fprintf(w, "Ok")
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	err := json.NewEncoder(w).Encode(p.nodes)
+	if err != nil {
+		log.Println(err)
+	}
 }
 
 func (p *NodePool) rpcHandler(w http.ResponseWriter, r *http.Request) {
@@ -51,7 +58,7 @@ func main() {
 	pool := NewNodePool([]string{"https://mainnet.base.org", "https://base-rpc.publicnode.com", "https://1rpc.io/base"}, 10*time.Second)
 
 	go pool.StartHealthCheck(10 * time.Second)
-	mux.HandleFunc("GET /health", healthHandler)
+	mux.HandleFunc("GET /health", pool.healthHandler)
 	mux.HandleFunc("POST /rpc", pool.rpcHandler)
 
 	fmt.Println("Server starting on port 8080...")

@@ -13,6 +13,7 @@ type rpcResponse struct {
 }
 
 const eth_blockNumber = `{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}`
+const maxLag = 5
 
 func (p *NodePool) checkNode(node *Node) {
 	start := time.Now()
@@ -57,10 +58,36 @@ func (p *NodePool) checkNode(node *Node) {
 	p.mu.Unlock()
 }
 
+func (p *NodePool) CheckLaggingNodes() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var maxBlockNumber uint64
+	for index := range p.nodes {
+		if p.nodes[index].Healthy == false {
+			continue
+		}
+		if p.nodes[index].BlockNumber > maxBlockNumber {
+			maxBlockNumber = p.nodes[index].BlockNumber
+		}
+	}
+
+	for index := range p.nodes {
+		if p.nodes[index].Healthy == false {
+			continue
+		}
+		diff := maxBlockNumber - p.nodes[index].BlockNumber
+		if diff > maxLag {
+			p.nodes[index].Healthy = false
+			continue
+		}
+	}
+}
+
 func (p *NodePool) StartHealthCheck(interval time.Duration) {
 	for index := range p.nodes {
 		p.checkNode(p.nodes[index])
 	}
+	p.CheckLaggingNodes()
 
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -68,5 +95,6 @@ func (p *NodePool) StartHealthCheck(interval time.Duration) {
 		for index := range p.nodes {
 			p.checkNode(p.nodes[index])
 		}
+		p.CheckLaggingNodes()
 	}
 }
