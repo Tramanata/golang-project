@@ -55,5 +55,18 @@ func (p *NodePool) checkNode(node *Node) {
 	node.BlockNumber = blockNumber
 	node.Latency = time.Since(start)
 	p.mu.Unlock()
+}
 
+func (p *NodePool) StartHealthCheck(interval time.Duration) {
+	for index := range p.nodes {
+		p.checkNode(p.nodes[index])
+	}
+
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for range ticker.C {
+		for index := range p.nodes {
+			p.checkNode(p.nodes[index])
+		}
+	}
 }
