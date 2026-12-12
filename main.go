@@ -50,6 +50,7 @@ func main() {
 	mux := http.NewServeMux() //Create own isolated router
 	pool := NewNodePool([]string{"https://mainnet.base.org", "https://base-rpc.publicnode.com", "https://1rpc.io/base"}, 10*time.Second)
 
+	go pool.StartHealthCheck(10 * time.Second)
 	mux.HandleFunc("GET /health", healthHandler)
 	mux.HandleFunc("POST /rpc", pool.rpcHandler)
 
